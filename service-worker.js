@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mis-cuentas-claude-v6';
+const CACHE_NAME = 'mis-cuentas-claude-v7';
 
 const APP_SHELL = [
   './index.html',
@@ -7,6 +7,7 @@ const APP_SHELL = [
   './icons/icon-512.png',
   './icons/icon-512-maskable.png',
   './icons/apple-touch-icon.png',
+  './icons/favicon-32.png',
 ];
 
 // Estos dos cambian seguido durante el desarrollo activo: van con estrategia "red primero".
@@ -41,7 +42,7 @@ self.addEventListener('activate', event => {
   event.waitUntil(
     caches
       .keys()
-      .then(keys => Promise.all(keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k))))
+      .then(keys => Promise.all(keys.filter(k => k.startsWith('mis-cuentas-claude-') && k !== CACHE_NAME).map(k => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -66,13 +67,10 @@ self.addEventListener('fetch', event => {
     // Red primero: si estamos online, siempre mostramos la última versión publicada.
     // Si falla la red (offline), servimos la última copia guardada en caché.
     //
-    // "cache: reload" es necesario además de la estrategia de arriba: sin esto,
-    // este fetch() puede devolver una copia que el propio navegador (no esta
-    // app) tenía guardada en su caché HTTP normal, y entonces "red primero"
-    // terminaría sirviendo una versión vieja igual, sin pasar realmente por
-    // la red.
+    // "no-cache": siempre confirma con el servidor, para que la caché HTTP del
+    // navegador no entregue una versión vieja (y sin volver a bajar lo que no cambió).
     event.respondWith(
-      fetch(event.request, { cache: 'reload' })
+      fetch(event.request, { cache: 'no-cache' })
         .then(resp => {
           if (resp && resp.ok) {
             const copy = resp.clone();
@@ -80,7 +78,9 @@ self.addEventListener('fetch', event => {
           }
           return resp;
         })
-        .catch(() => caches.match(event.request))
+        .catch(() =>
+          caches.match(event.request).then(cached => cached || (isNavigation ? caches.match('./index.html') : undefined))
+        )
     );
     return;
   }
