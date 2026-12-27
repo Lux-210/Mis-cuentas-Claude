@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mis-cuentas-claude-v7';
+const CACHE_NAME = 'mis-cuentas-claude-v8';
 
 const APP_SHELL = [
   './index.html',
